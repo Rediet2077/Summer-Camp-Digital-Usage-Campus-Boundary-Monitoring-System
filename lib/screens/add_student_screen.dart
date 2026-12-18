@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../constants/app_theme.dart';
 import '../constants/app_constants.dart';
+import '../models/student.dart';
+import '../providers/student_provider.dart';
+import '../utils/validators.dart';
 
 class AddStudentScreen extends StatefulWidget {
   const AddStudentScreen({super.key});
@@ -44,9 +48,9 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
+            colorScheme: const ColorScheme.light(
               primary: AppTheme.secondaryColor,
-              onPrimary: AppTheme.textPrimary,
+              onPrimary: Colors.white,
               surface: AppTheme.cardBackground,
               onSurface: AppTheme.textPrimary,
             ),
@@ -78,37 +82,51 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
         );
         return;
       }
+      if (_endDate!.isBefore(_startDate!)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('End date must be after the start date'),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+        return;
+      }
 
       setState(() {
         _isLoading = true;
       });
 
-      // Simulate API call
-      await Future.delayed(const Duration(seconds: 2));
+      final error = await context.read<StudentProvider>().addStudent(Student(
+            id: _studentIdController.text.trim().toUpperCase(),
+            fullName: _fullNameController.text.trim(),
+            email: _emailController.text.trim(),
+            phone: _phoneController.text.trim(),
+            group: _groupController.text.trim(),
+            status: _selectedStatus == 'Active' ? AppConstants.statusActive : _selectedStatus,
+            startDate: _startDate,
+            endDate: _endDate,
+          ));
 
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Student added successfully'),
-            backgroundColor: AppTheme.successColor,
-          ),
-        );
-
-        Navigator.of(context).pop();
-      }
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error ?? 'Student added successfully'),
+          backgroundColor: error == null ? AppTheme.successColor : AppTheme.errorColor,
+        ),
+      );
+      if (error == null) Navigator.of(context).pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: AppTheme.lightBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
@@ -136,13 +154,13 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppTheme.secondaryColor.withOpacity(0.2),
-                      AppTheme.primaryColor.withOpacity(0.2),
+                      AppTheme.secondaryColor.withValues(alpha: 0.2),
+                      AppTheme.primaryColor.withValues(alpha: 0.2),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppTheme.secondaryColor.withOpacity(0.3),
+                    color: AppTheme.secondaryColor.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -150,7 +168,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppTheme.secondaryColor.withOpacity(0.2),
+                        color: AppTheme.secondaryColor.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -235,10 +253,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                   if (value == null || value.isEmpty) {
                     return 'Please enter email';
                   }
-                  if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-                    return 'Please enter a valid email';
-                  }
-                  return null;
+                  return Validators.email(value);
                 },
               ),
               const SizedBox(height: 20),
@@ -255,7 +270,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                   if (value == null || value.isEmpty) {
                     return 'Please enter phone number';
                   }
-                  return null;
+                  return Validators.phone(value);
                 },
               ),
               const SizedBox(height: 20),

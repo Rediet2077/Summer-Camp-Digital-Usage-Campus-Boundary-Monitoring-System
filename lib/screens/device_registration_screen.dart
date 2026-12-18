@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../constants/app_theme.dart';
+import '../providers/student_provider.dart';
+import '../services/api_client.dart';
 
 class DeviceRegistrationScreen extends StatefulWidget {
   const DeviceRegistrationScreen({super.key});
@@ -32,20 +36,28 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
         _isLoading = true;
       });
 
-      // Simulate device registration API call
-      await Future.delayed(const Duration(seconds: 2));
-
-      if (mounted) {
+      try {
+        await context.read<StudentProvider>().registerDevice(
+              name: _deviceNameController.text,
+              platform: _selectedPlatform,
+              enrollmentCode: _enrollmentCodeController.text,
+            );
+        if (!mounted) return;
         setState(() {
           _isLoading = false;
           _isRegistered = true;
         });
-
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Device registered successfully'),
             backgroundColor: AppTheme.successColor,
           ),
+        );
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorColor),
         );
       }
     }
@@ -54,9 +66,9 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: AppTheme.lightBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
@@ -91,7 +103,7 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
             width: 150,
             height: 150,
             decoration: BoxDecoration(
-              color: AppTheme.secondaryColor.withOpacity(0.1),
+              color: AppTheme.secondaryColor.withValues(alpha: 0.1),
               shape: BoxShape.circle,
               border: Border.all(
                 color: AppTheme.secondaryColor,
@@ -251,6 +263,9 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
               if (value == null || value.isEmpty) {
                 return 'Please enter enrollment code';
               }
+              if (!RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(value.trim())) {
+                return 'Code is 6 to 12 letters or numbers';
+              }
               return null;
             },
           ),
@@ -260,10 +275,10 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.infoColor.withOpacity(0.1),
+              color: AppTheme.infoColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: AppTheme.infoColor.withOpacity(0.3),
+                color: AppTheme.infoColor.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
@@ -360,7 +375,7 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
           width: 150,
           height: 150,
           decoration: BoxDecoration(
-            color: AppTheme.successColor.withOpacity(0.1),
+            color: AppTheme.successColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
             border: Border.all(
               color: AppTheme.successColor,
@@ -406,7 +421,7 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
             color: AppTheme.cardBackground,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppTheme.textSecondary.withOpacity(0.1),
+              color: AppTheme.textSecondary.withValues(alpha: 0.1),
             ),
           ),
           child: Column(
@@ -427,13 +442,13 @@ class _DeviceRegistrationScreenState extends State<DeviceRegistrationScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                AppTheme.warningColor.withOpacity(0.1),
-                AppTheme.warningColor.withOpacity(0.05),
+                AppTheme.warningColor.withValues(alpha: 0.1),
+                AppTheme.warningColor.withValues(alpha: 0.05),
               ],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppTheme.warningColor.withOpacity(0.3),
+              color: AppTheme.warningColor.withValues(alpha: 0.3),
             ),
           ),
           child: Column(

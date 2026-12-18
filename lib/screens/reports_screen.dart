@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../constants/app_theme.dart';
+import '../models/report.dart';
+import '../providers/student_provider.dart';
+import '../services/api_client.dart';
+import '../services/app_services.dart';
+import '../utils/formatters.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -13,11 +20,36 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   DateTime _selectedDate = DateTime.now();
+  UsageReport? _daily;
+  UsageReport? _weekly;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final students = context.read<StudentProvider>();
+      if (students.all.isEmpty) students.load();
+      _load();
+    });
+  }
+
+  Future<void> _load() async {
+    final api = context.read<AppServices>().reports;
+    final day = _selectedDate;
+    try {
+      final daily = await api.getReport('Daily', day);
+      final weekly = await api.getReport('Weekly', day);
+      if (!mounted || day != _selectedDate) return;
+      setState(() {
+        _daily = daily;
+        _weekly = weekly;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
@@ -29,9 +61,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: AppTheme.lightBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
@@ -200,6 +232,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               setState(() {
                 _selectedDate = _selectedDate.subtract(const Duration(days: 1));
               });
+              _load();
             },
           ),
           Text(
@@ -216,6 +249,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               setState(() {
                 _selectedDate = _selectedDate.add(const Duration(days: 1));
               });
+              _load();
             },
           ),
         ],
@@ -242,6 +276,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               setState(() {
                 _selectedDate = _selectedDate.subtract(const Duration(days: 7));
               });
+              _load();
             },
           ),
           Text(
@@ -258,6 +293,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               setState(() {
                 _selectedDate = _selectedDate.add(const Duration(days: 7));
               });
+              _load();
             },
           ),
         ],
@@ -271,8 +307,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppTheme.secondaryColor.withOpacity(0.8),
-            AppTheme.primaryColor.withOpacity(0.8),
+            AppTheme.secondaryColor.withValues(alpha: 0.8),
+            AppTheme.primaryColor.withValues(alpha: 0.8),
           ],
         ),
         borderRadius: BorderRadius.circular(16),
@@ -284,7 +320,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             children: [
               const Icon(
                 Icons.assessment,
-                color: AppTheme.textPrimary,
+                color: Colors.white,
                 size: 32,
               ),
               const SizedBox(width: 12),
@@ -292,7 +328,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 child: Text(
                   title,
                   style: const TextStyle(
-                    color: AppTheme.textPrimary,
+                    color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
@@ -304,7 +340,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           Text(
             'Generated on ${DateFormat('MMM dd, yyyy HH:mm').format(DateTime.now())}',
             style: TextStyle(
-              color: AppTheme.textPrimary.withOpacity(0.9),
+              color: Colors.white70,
               fontSize: 13,
             ),
           ),
@@ -335,10 +371,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           Row(
             children: [
               Expanded(
-                child: _buildStatItem('Total Students', '250', Icons.people),
+                child: _buildStatItem('Total Students', '${context.watch<StudentProvider>().total}', Icons.people),
               ),
               Expanded(
-                child: _buildStatItem('Active Devices', '235', Icons.phone_android),
+                child: _buildStatItem('Active Devices', '${_daily?.activeDevices ?? '-'}', Icons.phone_android),
               ),
             ],
           ),
@@ -346,10 +382,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           Row(
             children: [
               Expanded(
-                child: _buildStatItem('Inside Camp', '247', Icons.check_circle),
+                child: _buildStatItem('Inside Camp', '${context.watch<StudentProvider>().insideCount}', Icons.check_circle),
               ),
               Expanded(
-                child: _buildStatItem('Outside Camp', '3', Icons.warning),
+                child: _buildStatItem('Outside Camp', '${context.watch<StudentProvider>().outsideCount}', Icons.warning),
               ),
             ],
           ),
@@ -362,7 +398,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.darkBackground.withOpacity(0.5),
+        color: AppTheme.lightBackground.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -483,7 +519,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       ),
       child: Column(
         children: [
-          _buildBoundaryEventRow('Students Leaving Camp', '3', Icons.logout, AppTheme.errorColor),
+          _buildBoundaryEventRow('Students Leaving Camp', '${_daily?.boundaryExits ?? '-'}', Icons.logout, AppTheme.errorColor),
           const Divider(color: AppTheme.textSecondary, height: 24),
           _buildBoundaryEventRow('Total Outside Duration', '95 min', Icons.timelapse, AppTheme.warningColor),
           const Divider(color: AppTheme.textSecondary, height: 24),
@@ -499,7 +535,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, color: color, size: 24),
@@ -596,7 +632,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             horizontalInterval: 1,
             getDrawingHorizontalLine: (value) {
               return FlLine(
-                color: AppTheme.textSecondary.withOpacity(0.1),
+                color: AppTheme.textSecondary.withValues(alpha: 0.1),
                 strokeWidth: 1,
               );
             },
@@ -656,7 +692,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               dotData: const FlDotData(show: true),
               belowBarData: BarAreaData(
                 show: true,
-                color: AppTheme.secondaryColor.withOpacity(0.1),
+                color: AppTheme.secondaryColor.withValues(alpha: 0.1),
               ),
             ),
           ],
@@ -693,7 +729,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           final app = apps[index];
           return ListTile(
             leading: CircleAvatar(
-              backgroundColor: AppTheme.secondaryColor.withOpacity(0.1),
+              backgroundColor: AppTheme.secondaryColor.withValues(alpha: 0.1),
               child: Text(
                 '${index + 1}',
                 style: const TextStyle(
@@ -732,15 +768,15 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSummaryRow('Total Usage', '26h 15m'),
+          _buildSummaryRow('Total Usage', _weekly == null ? '-' : Formatters.duration(_weekly!.averageUsage * 7)),
           const SizedBox(height: 12),
-          _buildSummaryRow('Daily Average', '3h 45m'),
+          _buildSummaryRow('Daily Average', _weekly == null ? '-' : Formatters.duration(_weekly!.averageUsage)),
           const SizedBox(height: 12),
           _buildSummaryRow('Most Active Day', 'Thursday'),
           const SizedBox(height: 12),
-          _buildSummaryRow('Boundary Violations', '7'),
+          _buildSummaryRow('Boundary Violations', '${_weekly?.boundaryExits ?? '-'}'),
           const SizedBox(height: 12),
-          _buildSummaryRow('Total Alerts', '27'),
+          _buildSummaryRow('Total Alerts', '${_weekly?.alertsRaised ?? '-'}'),
         ],
       ),
     );
@@ -800,9 +836,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Exporting as PDF...')),
-                  );
+                  _notYet('PDF export');
                 },
               ),
               ListTile(
@@ -813,9 +847,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Exporting as CSV...')),
-                  );
+                  _exportCsv();
                 },
               ),
               ListTile(
@@ -826,15 +858,29 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Opening email...')),
-                  );
+                  _notYet('Email sending');
                 },
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Future<void> _exportCsv() async {
+    final report = _tabController.index == 0 ? _daily : _weekly;
+    if (report == null) return;
+    await Clipboard.setData(ClipboardData(text: report.toCsv()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${report.type} report copied as CSV. Paste it into a spreadsheet.')),
+    );
+  }
+
+  void _notYet(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$feature needs the backend. Use "Export as CSV" for now.')),
     );
   }
 }

@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../constants/app_theme.dart';
+import '../models/app_usage.dart';
+import '../utils/formatters.dart';
 
 class AppDetailsScreen extends StatefulWidget {
   final String appName;
@@ -9,6 +13,9 @@ class AppDetailsScreen extends StatefulWidget {
   final String usageTime;
   final String category;
 
+  /// Full usage record, when opened from the usage screen.
+  final AppUsage? usage;
+
   const AppDetailsScreen({
     super.key,
     required this.appName,
@@ -16,6 +23,7 @@ class AppDetailsScreen extends StatefulWidget {
     required this.appColor,
     required this.usageTime,
     required this.category,
+    this.usage,
   });
 
   @override
@@ -61,7 +69,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -73,7 +81,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: widget.appColor.withOpacity(0.1),
+                      color: widget.appColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(widget.appIcon, color: widget.appColor, size: 32),
@@ -116,7 +124,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -149,12 +157,12 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AppTheme.successColor.withOpacity(0.1),
+                      color: AppTheme.successColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      '20%',
-                      style: TextStyle(
+                    child: Text(
+                      Formatters.percentChange(widget.usage?.trend ?? 0),
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.successColor,
@@ -191,7 +199,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -200,7 +208,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
               child: BarChart(
                 BarChartData(
                   alignment: BarChartAlignment.spaceAround,
-                  maxY: 2,
+                  maxY: _weekHours().reduce(math.max) * 1.2,
                   barTouchData: BarTouchData(enabled: false),
                   titlesData: FlTitlesData(
                     show: true,
@@ -238,13 +246,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                   gridData: const FlGridData(show: false),
                   borderData: FlBorderData(show: false),
                   barGroups: [
-                    _buildBarGroup(0, 0.8),
-                    _buildBarGroup(1, 1.2),
-                    _buildBarGroup(2, 0.9),
-                    _buildBarGroup(3, 1.5),
-                    _buildBarGroup(4, 1.1),
-                    _buildBarGroup(5, 1.7),
-                    _buildBarGroup(6, 1.05),
+                    for (final (i, v) in _weekHours().indexed) _buildBarGroup(i, v),
                   ],
                 ),
               ),
@@ -256,16 +258,16 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 16),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.warningColor.withOpacity(0.1),
+                color: AppTheme.warningColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.warningColor.withOpacity(0.3)),
+                border: Border.all(color: AppTheme.warningColor.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppTheme.warningColor.withOpacity(0.2),
+                      color: AppTheme.warningColor.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
@@ -275,11 +277,11 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'AI Analysis',
                           style: TextStyle(
                             fontSize: 14,
@@ -287,10 +289,10 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                             color: AppTheme.textPrimary,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          'Educational Content',
-                          style: TextStyle(
+                          '${widget.category} content',
+                          style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.textSecondary,
                           ),
@@ -301,12 +303,12 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppTheme.successColor.withOpacity(0.1),
+                      color: AppTheme.successColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text(
-                      'Geofeedback: 32%',
-                      style: TextStyle(
+                    child: Text(
+                      'Opened ${widget.usage?.launches ?? 0} times',
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.successColor,
@@ -318,6 +320,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
             ),
             const SizedBox(height: 24),
             
+            if (widget.appName == 'YouTube') ...[
             // Top Videos (Today)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -362,6 +365,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                 ],
               ),
             ),
+            ],
             const SizedBox(height: 24),
           ],
         ),
@@ -398,13 +402,24 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
     );
   }
 
+  /// Hours per day for the last 7 days. Today is the real value; earlier days
+  /// are estimated around it until the backend sends per-app history.
+  List<double> _weekHours() {
+    final today = (widget.usage?.duration.inMinutes ?? 30) / 60;
+    final rnd = math.Random(widget.appName.hashCode);
+    return [
+      for (var i = 0; i < 6; i++) double.parse((today * (0.6 + rnd.nextDouble() * 0.8)).toStringAsFixed(2)),
+      today,
+    ];
+  }
+
   BarChartGroupData _buildBarGroup(int x, double value) {
     return BarChartGroupData(
       x: x,
       barRods: [
         BarChartRodData(
           toY: value,
-          color: x == 6 ? widget.appColor : widget.appColor.withOpacity(0.3),
+          color: x == 6 ? widget.appColor : widget.appColor.withValues(alpha: 0.3),
           width: 16,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
         ),
@@ -420,7 +435,7 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

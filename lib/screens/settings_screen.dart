@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../constants/app_theme.dart';
+import '../providers/settings_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -9,12 +12,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _darkMode = false;
-  bool _biometricAuth = true;
-  String _selectedLanguage = 'English';
-
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
     return Scaffold(
       backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
@@ -56,7 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -65,15 +65,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 children: [
                   _buildToggleItem(
-                    icon: Icons.dark_mode,
-                    title: 'Dark Mode',
-                    subtitle: 'Enable dark theme',
-                    value: _darkMode,
-                    onChanged: (value) {
-                      setState(() {
-                        _darkMode = value;
-                      });
-                    },
+                    icon: Icons.notifications_active_outlined,
+                    title: 'Notifications',
+                    subtitle: 'Show alerts about usage and camp status',
+                    value: settings.notifications,
+                    onChanged: settings.setNotifications,
                   ),
                 ],
               ),
@@ -97,7 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -132,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -144,12 +140,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.fingerprint,
                     title: 'Biometric Auth',
                     subtitle: 'Use fingerprint or face recognition',
-                    value: _biometricAuth,
-                    onChanged: (value) {
-                      setState(() {
-                        _biometricAuth = value;
-                      });
-                    },
+                    value: settings.biometric,
+                    onChanged: settings.setBiometric,
                   ),
                 ],
               ),
@@ -173,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -203,13 +195,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildActionItem(
                     icon: Icons.description,
                     title: 'Terms & Conditions',
-                    onTap: () {},
+                    onTap: () => _showText(
+                      'Terms & Conditions',
+                      'This app is used only during the camp period. Your device usage and camp '
+                          'boundary status are shared with camp staff to keep you safe and focused. '
+                          'Do not remove the app or its permissions while the camp is running.',
+                    ),
                   ),
                   Divider(height: 1, color: Colors.grey.shade200),
                   _buildActionItem(
                     icon: Icons.privacy_tip,
                     title: 'Privacy Policy',
-                    onTap: () {},
+                    onTap: () => _showText(
+                      'Privacy Policy',
+                      'CampGuard collects which apps you use and for how long, and whether you are '
+                          'inside the camp area. It does not read your messages, photos or browsing '
+                          'content. Data is kept only for the camp period and is seen only by camp staff.',
+                    ),
                   ),
                 ],
               ),
@@ -236,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: AppTheme.primaryColor, size: 20),
@@ -268,7 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppTheme.primaryColor,
+            activeThumbColor: AppTheme.primaryColor,
           ),
         ],
       ),
@@ -276,13 +278,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildLanguageItem(String language, String code) {
-    final isSelected = _selectedLanguage == language;
+    final settings = context.watch<SettingsProvider>();
+    final isSelected = settings.language == code;
     return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedLanguage = language;
-        });
-      },
+      onTap: () => settings.setLanguage(code),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
@@ -291,7 +290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.1),
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.language, color: AppTheme.primaryColor, size: 20),
@@ -332,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: AppTheme.primaryColor, size: 20),
@@ -375,7 +374,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.1),
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: AppTheme.primaryColor, size: 20),
@@ -398,6 +397,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showText(String title, String body) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(title),
+        content: Text(body, style: const TextStyle(height: 1.4)),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
       ),
     );
   }

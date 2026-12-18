@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
-import '../constants/app_theme.dart';
+import 'package:provider/provider.dart';
+
 import '../constants/app_constants.dart';
+import '../constants/app_theme.dart';
+import '../models/student.dart';
+import '../providers/student_provider.dart';
+import '../utils/formatters.dart';
+import 'add_student_screen.dart';
+import 'student_profile_screen.dart';
 
 class StudentsListScreen extends StatefulWidget {
   const StudentsListScreen({super.key});
@@ -11,8 +18,17 @@ class StudentsListScreen extends StatefulWidget {
 
 class _StudentsListScreenState extends State<StudentsListScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'All';
-  final List<String> _filterOptions = ['All', 'Active', 'Inside', 'Outside', 'Group A', 'Group B'];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final p = context.read<StudentProvider>();
+      p.search('');
+      if (p.all.isEmpty) p.load();
+    });
+  }
 
   @override
   void dispose() {
@@ -22,10 +38,11 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<StudentProvider>();
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: AppTheme.lightBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
@@ -66,10 +83,13 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // Navigate to Add Student screen
-        },
-        backgroundColor: AppTheme.secondaryColor,
+        tooltip: 'Add student',
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddStudentScreen()),
+        ),
+        backgroundColor: AppTheme.primaryColor,
+        foregroundColor: Colors.white,
         child: const Icon(Icons.person_add),
       ),
     );
@@ -89,9 +109,8 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
               ? IconButton(
                   icon: const Icon(Icons.clear, color: AppTheme.textSecondary),
                   onPressed: () {
-                    setState(() {
-                      _searchController.clear();
-                    });
+                    _searchController.clear();
+                    context.read<StudentProvider>().search('');
                   },
                 )
               : null,
@@ -102,9 +121,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
             borderSide: BorderSide.none,
           ),
         ),
-        onChanged: (value) {
-          setState(() {});
-        },
+        onChanged: (value) => context.read<StudentProvider>().search(value),
       ),
     );
   }
@@ -115,28 +132,27 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _filterOptions.length,
+        itemCount: context.read<StudentProvider>().filterOptions.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final filter = _filterOptions[index];
-          final isSelected = filter == _selectedFilter;
+          final provider = context.read<StudentProvider>();
+          final filter = provider.filterOptions[index];
+          final isSelected = filter == provider.filter;
           
           return FilterChip(
             label: Text(filter),
             selected: isSelected,
             onSelected: (selected) {
-              setState(() {
-                _selectedFilter = filter;
-              });
+              provider.setFilter(filter);
             },
             selectedColor: AppTheme.secondaryColor,
             backgroundColor: AppTheme.cardBackground,
             labelStyle: TextStyle(
-              color: isSelected ? AppTheme.textPrimary : AppTheme.textSecondary,
+              color: isSelected ? Colors.white : AppTheme.textSecondary,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
             ),
             side: BorderSide(
-              color: isSelected ? AppTheme.secondaryColor : AppTheme.textSecondary.withOpacity(0.3),
+              color: isSelected ? AppTheme.secondaryColor : AppTheme.textSecondary.withValues(alpha: 0.3),
             ),
           );
         },
@@ -145,16 +161,17 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
   }
 
   Widget _buildSummaryBar() {
+    final p = context.read<StudentProvider>();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       color: AppTheme.cardBackground,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildSummaryItem('Total', '250', AppTheme.secondaryColor),
-          _buildSummaryItem('Active', '235', AppTheme.successColor),
-          _buildSummaryItem('Inside', '247', AppTheme.successColor),
-          _buildSummaryItem('Outside', '3', AppTheme.errorColor),
+          _buildSummaryItem('Total', '${p.total}', AppTheme.secondaryColor),
+          _buildSummaryItem('Active', '${p.activeCount}', AppTheme.successColor),
+          _buildSummaryItem('Inside', '${p.insideCount}', AppTheme.successColor),
+          _buildSummaryItem('Outside', '${p.outsideCount}', AppTheme.errorColor),
         ],
       ),
     );
@@ -183,74 +200,40 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
   }
 
   Widget _buildStudentsList() {
-    final students = [
-      {
-        'id': 'ST001',
-        'name': 'John Doe',
-        'group': 'Group A',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryInside,
-        'device': 'Samsung Galaxy A54',
-      },
-      {
-        'id': 'ST014',
-        'name': 'Jane Smith',
-        'group': 'Group A',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryInside,
-        'device': 'iPhone 13',
-      },
-      {
-        'id': 'ST023',
-        'name': 'Mike Johnson',
-        'group': 'Group B',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryOutside,
-        'device': 'Google Pixel 7',
-      },
-      {
-        'id': 'ST027',
-        'name': 'Sarah Wilson',
-        'group': 'Group A',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryInside,
-        'device': 'OnePlus 11',
-      },
-      {
-        'id': 'ST041',
-        'name': 'Tom Brown',
-        'group': 'Group B',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryInside,
-        'device': 'Samsung Galaxy S23',
-      },
-      {
-        'id': 'ST006',
-        'name': 'Emily Davis',
-        'group': 'Group A',
-        'status': AppConstants.statusOffline,
-        'location': AppConstants.boundaryUnknown,
-        'device': 'iPhone 14 Pro',
-      },
-      {
-        'id': 'ST012',
-        'name': 'Alex Martinez',
-        'group': 'Group B',
-        'status': AppConstants.statusActive,
-        'location': AppConstants.boundaryInside,
-        'device': 'Xiaomi 13',
-      },
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: students.length,
-      itemBuilder: (context, index) {
-        final student = students[index];
-        return _buildStudentCard(student);
-      },
+    final provider = context.read<StudentProvider>();
+    if (provider.loading && provider.all.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor));
+    }
+    if (provider.error != null && provider.all.isEmpty) {
+      return Center(child: Text(provider.error!, style: const TextStyle(color: AppTheme.errorColor)));
+    }
+    final students = provider.visible;
+    if (students.isEmpty) {
+      return const Center(
+        child: Text('No students match your search', style: TextStyle(color: AppTheme.textSecondary)),
+      );
+    }
+    return RefreshIndicator(
+      color: AppTheme.primaryColor,
+      onRefresh: provider.load,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: students.length,
+        itemBuilder: (context, index) => _buildStudentCard(_toMap(students[index])),
+      ),
     );
   }
+
+  Map<String, dynamic> _toMap(Student s) => {
+        'id': s.id,
+        'name': s.fullName,
+        'group': s.group,
+        'status': s.status,
+        'location': s.boundaryStatus,
+        'device': s.deviceName ?? 'No device',
+        'usage': Formatters.duration(s.todayUsage),
+        'initials': s.fullName.trim().split(RegExp(r'\s+')).map((w) => w[0]).take(2).join().toUpperCase(),
+      };
 
   Widget _buildStudentCard(Map<String, dynamic> student) {
     final isOutside = student['location'] == AppConstants.boundaryOutside;
@@ -280,8 +263,8 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isOutside
-              ? AppTheme.errorColor.withOpacity(0.3)
-              : AppTheme.textSecondary.withOpacity(0.1),
+              ? AppTheme.errorColor.withValues(alpha: 0.3)
+              : AppTheme.textSecondary.withValues(alpha: 0.1),
         ),
       ),
       child: ListTile(
@@ -290,9 +273,9 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
           children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: AppTheme.secondaryColor.withOpacity(0.2),
+              backgroundColor: AppTheme.secondaryColor.withValues(alpha: 0.2),
               child: Text(
-                student['id'].toString().substring(2),
+                student['initials'] as String,
                 style: const TextStyle(
                   color: AppTheme.secondaryColor,
                   fontSize: 16,
@@ -343,7 +326,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppTheme.secondaryColor.withOpacity(0.1),
+                    color: AppTheme.secondaryColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -387,7 +370,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: locationColor.withOpacity(0.1),
+                color: locationColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -466,6 +449,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
               _buildDetailRow('Status', student['status'] as String),
               _buildDetailRow('Location', student['location'] as String),
               _buildDetailRow('Device', student['device'] as String),
+              _buildDetailRow('Usage today', student['usage'] as String),
               const SizedBox(height: 20),
               Row(
                 children: [
@@ -473,7 +457,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.pop(context);
-                        // Navigate to student profile
+                        _openProfile(student);
                       },
                       icon: const Icon(Icons.person, size: 18),
                       label: const Text('View Profile'),
@@ -488,7 +472,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(context);
-                        // View usage
+                        _openProfile(student, tab: 1);
                       },
                       icon: const Icon(Icons.analytics, size: 18),
                       label: const Text('View Usage'),
@@ -565,27 +549,52 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
               ListTile(
                 leading: const Icon(Icons.sort_by_alpha, color: AppTheme.secondaryColor),
                 title: const Text('Name (A-Z)', style: TextStyle(color: AppTheme.textPrimary)),
-                onTap: () => Navigator.pop(context),
+                onTap: () {
+                  context.read<StudentProvider>().setSort(StudentSort.name);
+                  Navigator.pop(context);
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.numbers, color: AppTheme.secondaryColor),
                 title: const Text('Student ID', style: TextStyle(color: AppTheme.textPrimary)),
-                onTap: () => Navigator.pop(context),
+                onTap: () {
+                  context.read<StudentProvider>().setSort(StudentSort.id);
+                  Navigator.pop(context);
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.group, color: AppTheme.secondaryColor),
                 title: const Text('Group', style: TextStyle(color: AppTheme.textPrimary)),
-                onTap: () => Navigator.pop(context),
+                onTap: () {
+                  context.read<StudentProvider>().setSort(StudentSort.group);
+                  Navigator.pop(context);
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.location_on, color: AppTheme.secondaryColor),
                 title: const Text('Location Status', style: TextStyle(color: AppTheme.textPrimary)),
-                onTap: () => Navigator.pop(context),
+                onTap: () {
+                  context.read<StudentProvider>().setSort(StudentSort.location);
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  void _openProfile(Map<String, dynamic> student, {int tab = 0}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudentProfileScreen(
+          studentId: student['id'] as String,
+          studentName: student['name'] as String,
+          initialTab: tab,
+        ),
+      ),
     );
   }
 }

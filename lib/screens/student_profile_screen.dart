@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../constants/app_theme.dart';
 import '../constants/app_constants.dart';
+import '../models/student.dart';
+import '../providers/alert_provider.dart';
+import '../providers/student_provider.dart';
+import '../utils/formatters.dart';
 
 class StudentProfileScreen extends StatefulWidget {
   final String studentId;
   final String studentName;
+  final int initialTab;
 
   const StudentProfileScreen({
     super.key,
     required this.studentId,
     required this.studentName,
+    this.initialTab = 0,
   });
 
   @override
@@ -24,7 +30,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override
@@ -33,12 +39,19 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
     super.dispose();
   }
 
+  Student? get _student => context.watch<StudentProvider>().byId(widget.studentId);
+
+  String get _initials {
+    final parts = widget.studentName.trim().split(RegExp(r'\s+'));
+    return parts.map((w) => w[0]).take(2).join().toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.darkBackground,
+      backgroundColor: AppTheme.lightBackground,
       appBar: AppBar(
-        backgroundColor: AppTheme.darkBackground,
+        backgroundColor: AppTheme.lightBackground,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
@@ -53,12 +66,6 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit, color: AppTheme.textPrimary),
-            onPressed: () {
-              // Edit student
-            },
-          ),
           IconButton(
             icon: const Icon(Icons.more_vert, color: AppTheme.textPrimary),
             onPressed: () {
@@ -109,8 +116,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppTheme.secondaryColor.withOpacity(0.2),
-            AppTheme.primaryColor.withOpacity(0.2),
+            AppTheme.secondaryColor.withValues(alpha: 0.2),
+            AppTheme.primaryColor.withValues(alpha: 0.2),
           ],
         ),
       ),
@@ -124,7 +131,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                 height: 80,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppTheme.secondaryColor.withOpacity(0.2),
+                  color: AppTheme.secondaryColor.withValues(alpha: 0.2),
                   border: Border.all(
                     color: AppTheme.secondaryColor,
                     width: 3,
@@ -132,7 +139,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                 ),
                 child: Center(
                   child: Text(
-                    widget.studentId.substring(2),
+                    _initials,
                     style: const TextStyle(
                       color: AppTheme.secondaryColor,
                       fontSize: 24,
@@ -151,7 +158,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                     color: AppTheme.successColor,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppTheme.darkBackground,
+                      color: AppTheme.lightBackground,
                       width: 2,
                     ),
                   ),
@@ -190,9 +197,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _buildHeaderBadge('Group A', Icons.group, AppTheme.secondaryColor),
+                    _buildHeaderBadge(_student?.group ?? '-', Icons.group, AppTheme.secondaryColor),
                     const SizedBox(width: 8),
-                    _buildHeaderBadge('Inside', Icons.location_on, AppTheme.successColor),
+                    _buildHeaderBadge(
+                      _student?.boundaryStatus ?? AppConstants.boundaryUnknown,
+                      Icons.location_on,
+                      _student?.isOutside == true ? AppTheme.errorColor : AppTheme.successColor,
+                    ),
                   ],
                 ),
               ],
@@ -207,9 +218,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -284,7 +295,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
         Expanded(
           child: _buildStatCard(
             'Today\'s Usage',
-            '3h 42m',
+            Formatters.duration(_student?.todayUsage ?? Duration.zero),
             Icons.access_time,
             AppTheme.secondaryColor,
           ),
@@ -293,7 +304,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
         Expanded(
           child: _buildStatCard(
             'Alerts',
-            '3',
+            '${context.watch<AlertProvider>().all.where((a) => a.studentId == widget.studentId).length}',
             Icons.notifications,
             AppTheme.warningColor,
           ),
@@ -344,15 +355,15 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
       ),
       child: Column(
         children: [
-          _buildInfoRow(Icons.email, 'Email', 'john.doe@example.com'),
+          _buildInfoRow(Icons.email, 'Email', _orDash(_student?.email)),
           const SizedBox(height: 16),
-          _buildInfoRow(Icons.phone, 'Phone', '+1 (555) 123-4567'),
+          _buildInfoRow(Icons.phone, 'Phone', _orDash(_student?.phone)),
           const SizedBox(height: 16),
-          _buildInfoRow(Icons.group, 'Camp Group', 'Group A'),
+          _buildInfoRow(Icons.group, 'Camp Group', _orDash(_student?.group)),
           const SizedBox(height: 16),
-          _buildInfoRow(Icons.calendar_today, 'Start Date', 'Aug 1, 2026'),
+          _buildInfoRow(Icons.calendar_today, 'Start Date', _student?.startDate != null ? Formatters.date(_student!.startDate!) : '-'),
           const SizedBox(height: 16),
-          _buildInfoRow(Icons.calendar_today, 'End Date', 'Aug 30, 2026'),
+          _buildInfoRow(Icons.calendar_today, 'End Date', _student?.endDate != null ? Formatters.date(_student!.endDate!) : '-'),
         ],
       ),
     );
@@ -400,7 +411,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.secondaryColor.withOpacity(0.1),
+                  color: AppTheme.secondaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -414,9 +425,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Samsung Galaxy A54',
-                      style: TextStyle(
+                    Text(
+                      _student?.deviceName ?? 'No device registered',
+                      style: const TextStyle(
                         color: AppTheme.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -424,7 +435,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Android • Last seen 2m ago',
+                      _student?.isOffline == true ? 'Offline' : 'Online • monitoring active',
                       style: const TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 13,
@@ -541,7 +552,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: severityColor.withOpacity(0.1),
+                color: severityColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -656,7 +667,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: (app['color'] as Color).withOpacity(0.1),
+                color: (app['color'] as Color).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
@@ -746,7 +757,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: color, size: 20),
@@ -754,7 +765,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
               Container(
                 width: 2,
                 height: 40,
-                color: color.withOpacity(0.2),
+                color: color.withValues(alpha: 0.2),
               ),
             ],
           ),
@@ -840,4 +851,6 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with Single
       },
     );
   }
+
+  String _orDash(String? v) => (v == null || v.isEmpty) ? '-' : v;
 }

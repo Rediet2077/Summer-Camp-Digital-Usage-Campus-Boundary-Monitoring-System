@@ -52,7 +52,8 @@ lib/
 ├── constants/
 │   ├── app_theme.dart          # Theme configuration (dark/light)
 │   └── app_constants.dart      # App-wide constants
-├── models/                     # Data models (ready for implementation)
+├── models/                     # User, Student, Device, AppUsage, LocationEvent,
+│                               # CampBoundary, Alert, UsageReport
 ├── screens/                    # All app screens
 │   ├── welcome_screen.dart
 │   ├── login_screen.dart
@@ -67,8 +68,11 @@ lib/
 │   ├── students_list_screen.dart
 │   ├── student_profile_screen.dart
 │   └── settings_screen.dart
-├── services/                   # API services (ready for implementation)
-├── utils/                      # Utility functions
+├── providers/                  # Provider state: auth, usage, alerts, location
+│                               # (geofence), students, settings
+├── services/                   # API client, one API class per area,
+│                               # demo backend, location (GPS) service
+├── utils/                      # Formatters, validators, geo (haversine) math
 ├── widgets/
 │   └── stat_card.dart         # Reusable stat card widget
 └── main.dart                   # App entry point
@@ -87,7 +91,7 @@ lib/
 1. **Clone the repository**
 ```bash
 git clone https://github.com/Rediet2077/Summer-Camp-Digital-Usage-Campus-Boundary-Monitoring-System.git
-cd UserFront
+cd Summer-Camp-Digital-Usage-Campus-Boundary-Monitoring-System
 ```
 
 2. **Install dependencies**
@@ -159,7 +163,9 @@ GMSServices.provideAPIKey("YOUR_API_KEY_HERE")
 - Progress indicators
 
 ### Camp Boundary
-- Interactive Google Maps integration
+- Drawn map of the camp circle with your real position at true scale
+  (works on every platform with no Maps API key; `google_maps_flutter` is installed
+  if you want to switch to Google Maps)
 - Circular geofence visualization
 - Student location markers
 - Inside/Outside status indicators
@@ -179,28 +185,59 @@ GMSServices.provideAPIKey("YOUR_API_KEY_HERE")
 - Export options (PDF/CSV/Email)
 - Summary statistics
 
+## Demo Mode (no backend needed)
+
+By default the app runs on a built-in demo backend (`lib/services/mock_backend.dart`),
+so every screen works right away. Demo accounts (also shown on the login screen):
+
+| Role | Email | Password |
+|------|-------|----------|
+| Student | `student@camp.com` | `student123` |
+| Supervisor | `supervisor@camp.com` | `supervisor123` |
+
+- **Student** sees their own usage, camp status, location history and notifications.
+- **Supervisor** sees the camp overview, the student list (search, filter, sort, add),
+  reports (CSV export to clipboard) and all alerts.
+- On the Camp Status screen, **"Demo: simulate leaving camp"** moves the student outside the
+  boundary so you can see the geofence, the location event and the alert being created.
+
+To use a real backend, turn demo mode off and give the server address:
+
+```bash
+flutter run --dart-define=USE_MOCK_DATA=false --dart-define=API_BASE_URL=https://your-server.com
+```
+
+With demo mode off, the location comes from the device GPS (`geolocator`).
+
 ## State Management
 
-The app uses **Provider** for state management. To integrate:
+The app uses **Provider**. All providers are created in `main.dart` (`MultiProvider`):
 
-1. Create provider classes in `lib/services/`
-2. Wrap MaterialApp with MultiProvider in `main.dart`
-3. Use Consumer or Provider.of in widgets
+| Provider | What it holds |
+|----------|---------------|
+| `AuthProvider` | Signed-in user, login/logout, saved session (`shared_preferences`) |
+| `UsageProvider` | Daily / weekly / monthly usage summaries |
+| `AlertProvider` | Notifications, filters, read / resolved state |
+| `LocationProvider` | Camp boundary, inside/outside status, boundary events, alerts on crossing |
+| `StudentProvider` | Student directory (staff) and the user's devices |
+| `SettingsProvider` | Notifications, language and biometric preferences |
 
 Example:
 ```dart
-Provider.of<AuthService>(context, listen: false).login();
+context.read<AuthProvider>().login(email, password);
+final unread = context.watch<AlertProvider>().unreadCount;
 ```
 
 ## API Integration
 
-API service files are ready to be implemented in `lib/services/`:
-- `auth_api.dart` - Authentication
-- `student_api.dart` - Student management
-- `usage_api.dart` - Usage tracking
-- `location_api.dart` - Location events
-- `alert_api.dart` - Alert management
-- `report_api.dart` - Report generation
+`lib/services/` contains one class per area. Each one calls the REST endpoints in
+`app_constants.dart`, or the demo backend when demo mode is on:
+- `auth_api.dart` - Authentication (`POST /api/auth/login`, `GET /api/auth/me`)
+- `student_api.dart` - Students and device enrollment
+- `usage_api.dart` - Usage summaries
+- `location_api.dart` - Camp boundary and location events
+- `alert_api.dart` - Alerts (list, create, mark read, resolve, delete)
+- `report_api.dart` - Daily and weekly reports
 
 ## Testing
 
@@ -213,6 +250,15 @@ flutter test --coverage
 
 # Run specific test file
 flutter test test/widget_test.dart
+```
+
+- `test/unit_test.dart` - formatters, validators, geofence math, models, and providers
+  (login, alerts, students, leaving/entering camp)
+- `test/widget_test.dart` - login, wrong password, notifications, supervisor view and logout
+
+### Run in a browser
+```bash
+flutter run -d chrome
 ```
 
 ## Deployment

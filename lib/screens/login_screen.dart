@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../constants/app_constants.dart';
 import '../constants/app_theme.dart';
-import 'dashboard_screen.dart';
+import '../providers/auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,14 +14,11 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController(text: 'student@camp.com');
-  final _passwordController = TextEditingController(text: 'student123');
+  final _usernameController = TextEditingController(
+      text: AppConstants.useMockData ? AppConstants.demoStudentEmail : '');
+  final _passwordController = TextEditingController(
+      text: AppConstants.useMockData ? AppConstants.demoStudentPassword : '');
   bool _obscurePassword = true;
-  bool _isLoading = false;
-
-  // Default credentials
-  static const String defaultUsername = 'student@camp.com';
-  static const String defaultPassword = 'student123';
 
   @override
   void dispose() {
@@ -27,66 +27,41 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  bool get _isLoading => context.watch<AuthProvider>().busy;
+
   Future<void> _handleLogin() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-      });
-
-      // Simulate API call
-      await Future.delayed(const Duration(seconds: 1));
-
-      if (mounted) {
-        // Check credentials
-        if (_usernameController.text == defaultUsername && 
-            _passwordController.text == defaultPassword) {
-          setState(() {
-            _isLoading = false;
-          });
-
-          // Navigate to dashboard
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) => const DashboardScreen(),
-            ),
-          );
-        } else {
-          setState(() {
-            _isLoading = false;
-          });
-          
-          // Show error
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Invalid credentials. Use: student@camp.com / student123'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    }
+    if (!_formKey.currentState!.validate()) return;
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.login(_usernameController.text, _passwordController.text);
+    _afterLogin(ok, auth.error);
   }
 
   Future<void> _handleGoogleLogin() async {
-    setState(() {
-      _isLoading = true;
-    });
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.loginWithGoogle();
+    _afterLogin(ok, auth.error);
+  }
 
-    // Simulate Google login
-    await Future.delayed(const Duration(seconds: 1));
-
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
-
-      // Navigate to dashboard
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => const DashboardScreen(),
+  void _afterLogin(bool ok, String? error) {
+    if (!mounted) return;
+    if (ok) {
+      // The root SessionGate now shows the dashboard.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error ?? 'Login failed'),
+          backgroundColor: AppTheme.errorColor,
         ),
       );
     }
+  }
+
+  void _fillDemo(String email, String password) {
+    setState(() {
+      _usernameController.text = email;
+      _passwordController.text = password;
+    });
   }
 
   @override
@@ -160,7 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
@@ -338,10 +313,56 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 24),
+                if (AppConstants.useMockData) _buildDemoAccounts(),
                 const SizedBox(height: 40),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDemoAccounts() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Demo accounts (tap to fill)',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          _demoRow(Icons.school_outlined, 'Student', AppConstants.demoStudentEmail,
+              AppConstants.demoStudentPassword),
+          _demoRow(Icons.supervisor_account_outlined, 'Supervisor',
+              AppConstants.demoSupervisorEmail, AppConstants.demoSupervisorPassword),
+        ],
+      ),
+    );
+  }
+
+  Widget _demoRow(IconData icon, String role, String email, String password) {
+    return InkWell(
+      onTap: () => _fillDemo(email, password),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: AppTheme.primaryColor),
+            const SizedBox(width: 8),
+            Text('$role: ', style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary)),
+            Expanded(
+              child: Text('$email / $password',
+                  style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+            ),
+          ],
         ),
       ),
     );
